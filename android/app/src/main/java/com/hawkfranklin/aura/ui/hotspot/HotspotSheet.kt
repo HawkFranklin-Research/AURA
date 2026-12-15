@@ -13,6 +13,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.SecureFlagPolicy
 import com.google.zxing.BarcodeFormat
@@ -120,14 +121,15 @@ fun HotspotSheet(
 
   ModalBottomSheet(
     onDismissRequest = dismiss,
-    properties =
-      ModalBottomSheetProperties(
-        securePolicy =
-          if (state.invitation.isNotEmpty() || state.approval != null) SecureFlagPolicy.SecureOn
-          else SecureFlagPolicy.Inherit
-      ),
+    properties = ModalBottomSheetProperties(securePolicy = SecureFlagPolicy.Inherit),
     sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
   ) {
+    val sheetView = LocalView.current
+    DisposableEffect(sheetView) {
+      val prev = sheetView.keepScreenOn
+      sheetView.keepScreenOn = true
+      onDispose { sheetView.keepScreenOn = prev }
+    }
     Column(
       Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(22.dp),
       verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -211,7 +213,20 @@ fun HotspotSheet(
           Text("Stop sharing")
         }
       } else {
-        state.notice?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
+        state.notice?.let { notice ->
+          Surface(
+            color = MaterialTheme.colorScheme.errorContainer,
+            shape = MaterialTheme.shapes.medium,
+            modifier = Modifier.fillMaxWidth(),
+          ) {
+            Text(
+              notice,
+              color = MaterialTheme.colorScheme.onErrorContainer,
+              style = MaterialTheme.typography.bodyMedium,
+              modifier = Modifier.padding(12.dp),
+            )
+          }
+        }
 
         if (BuildConfig.DEBUG) {
           SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {

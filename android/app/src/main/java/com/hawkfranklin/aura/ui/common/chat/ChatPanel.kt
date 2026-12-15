@@ -69,6 +69,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -161,7 +162,7 @@ fun ChatPanel(
     }
 
   val sharing by com.hawkfranklin.aura.hotspot.HotspotController.state.collectAsState()
-  var curMessage by remember { mutableStateOf("") } // Correct state
+  var curMessage by rememberSaveable { mutableStateOf("") } // Survives rotation & config changes
   val focusManager = LocalFocusManager.current
 
   // Remember the LazyListState to control scrolling

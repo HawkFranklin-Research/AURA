@@ -55,7 +55,7 @@
             android:exported="true"
             android:theme="@style/Theme.Gallery.SplashScreen"
             android:windowSoftInputMode="adjustResize"
-            android:configChanges="uiMode">
+            android:configChanges="uiMode|orientation|screenSize|screenLayout|smallestScreenSize">
             <!-- This is for putting the app into launcher -->
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

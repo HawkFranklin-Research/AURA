@@ -46,14 +46,14 @@ fun LlmChatScreen(
 ) {
   val online: OpenRouterChatViewModel = hiltViewModel()
   var onlineMode by rememberSaveable { mutableStateOf(false) }
-  var showPicker by remember { mutableStateOf(false) }
+  var showPicker by rememberSaveable { mutableStateOf(false) }
   val managerState by modelManagerViewModel.uiState.collectAsState()
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
   val task = modelManagerViewModel.getTaskById(BuiltInTaskId.LLM_CHAT) ?: return
   val sharing by HotspotController.state.collectAsState()
   val local by viewModel.uiState.collectAsState()
-  var showSharing by remember { mutableStateOf(false) }
+  var showSharing by rememberSaveable { mutableStateOf(false) }
   LaunchedEffect(sharing.approval) {
     if (sharing.approval != null) {
       showPicker = false

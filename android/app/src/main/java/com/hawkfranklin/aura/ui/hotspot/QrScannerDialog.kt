@@ -18,6 +18,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
@@ -58,6 +59,12 @@ fun QrScannerDialog(
     onDismissRequest = onDismiss,
     properties = DialogProperties(usePlatformDefaultWidth = false),
   ) {
+    val dialogView = LocalView.current
+    DisposableEffect(dialogView) {
+      val prev = dialogView.keepScreenOn
+      dialogView.keepScreenOn = true
+      onDispose { dialogView.keepScreenOn = prev }
+    }
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
       Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
         Row(

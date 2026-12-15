@@ -74,10 +74,14 @@ export class PairingHub {
         if (s.pairCode) this.byCode.delete(s.pairCode);
         if (!s.approved) try { s.phoneWs?.close(1000, "browser_closed"); } catch {}
       } else if (role === "phone" && s.phoneWs === server) {
-        this.sessions.delete(boundSessionId);
-        this.byCode.delete(s.pairCode);
-        // A successful peer connection can close either signaling socket first.
-        if (!s.approved) try { s.browserWs.close(1000, "phone_closed"); } catch {}
+        s.phoneWs = null;
+        if (!s.approved) {
+          // Keep the browser session alive so the user can immediately re-scan the same QR.
+          send(s.browserWs, { type: "phone_aborted" });
+        } else {
+          this.sessions.delete(boundSessionId);
+          this.byCode.delete(s.pairCode);
+        }
       }
     };
 
@@ -135,8 +139,12 @@ export class PairingHub {
           if (msg.sessionId && msg.pairSecret !== session.pairSecret) {
             return send(server, { type: "error", code: "unauthorized", message: "Invalid pairing secret." });
           }
-          if (session.phoneWs) {
-            return send(server, { type: "error", code: "already_claimed", message: "Session already claimed by another device." });
+          if (session.approved) {
+            return send(server, { type: "error", code: "already_claimed", message: "Session already approved by another device." });
+          }
+          if (session.phoneWs && session.phoneWs !== server) {
+            try { session.phoneWs.close(1000, "replaced"); } catch {}
+            session.phoneWs = null;
           }
           role = "phone";
           boundSessionId = sid;

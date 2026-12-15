@@ -21,7 +21,5 @@
     <item name="windowSplashScreenAnimatedIcon">@drawable/logo_new_black</item>
     <item name="postSplashScreenTheme">@style/Theme.Gallery</item>
   </style>
-  <style name="Theme.Gallery.OssLicenses" parent="Theme.AppCompat">
-    <item name="android:windowOptOutEdgeToEdgeEnforcement" tools:targetApi="35">true</item>
-  </style>
+  <style name="Theme.Gallery.OssLicenses" parent="Theme.AppCompat" />
 </resources>

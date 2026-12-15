@@ -7,7 +7,7 @@ App Name: AURA - Local AI Research Lab
 AURA: Private Local AI
 
 [SHORT DESCRIPTION] (80 chars max)
-Run open-source AI models locally. Private, offline, and ad-free.
+Run AI models on your phone, chat from your browser, or use OpenRouter.
 
 [FULL DESCRIPTION] (4000 chars max)
 AURA (Android Utility for Runtime AI) is a professional-grade environment for running open-source Small Language Models (SLMs) locally on your Android device.
@@ -16,11 +16,11 @@ Designed by HawkFranklin Research, AURA provides a secure sandbox for researcher
 
 🚀 KEY FEATURES
 
-• Pure Local Intelligence: Powered by models like Gemma 3, Qwen 2.5, DeepSeek R1 Distill, and Phi-4 Mini.
-• Privacy First: All inference happens directly on your device. Your prompts and data never leave your phone.
-• Offline Capable: Once models are downloaded, no internet connection is required for chat or analysis.
+• On-device AI: Download a compatible model from the built-in catalog and run it offline.
+• AURA Link: Pair a computer browser with your phone to stream responses from a downloaded model. Pairing uses an online service. After approval, chat travels directly between your computer and phone over an encrypted connection.
+• Optional OpenRouter chat: Connect your own account to use available free models online. Online prompts and chat context are sent to OpenRouter and its inference provider.
 • Research Optimized: Built for prompt engineering, latency testing, and on-device evaluations.
-• Completely Ad-Free: A pure tool for science and productivity. No distractions, no tracking.
+• Completely Ad-Free: A pure tool for science and productivity. No ads.
 • Open Source Transparency: Inspect the code, verify privacy claims, and contribute improvements.
 
 ⚠️ SYSTEM REQUIREMENTS

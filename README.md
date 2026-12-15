@@ -4,7 +4,7 @@
 
 AURA is an ad-free Android app for chatting with AI models on your phone. Download a model once and run it offline with LiteRT-LM. You can also connect your own OpenRouter account for optional online text chat.
 
-**This branch contains a debug-only AI Hotspot preview.** The [Play Store app](https://play.google.com/store/apps/details?id=com.hawkfranklin.aura) and the preview can coexist. The hosted pairing page requires a compatible debug build. Installing the production app alone does not enable this preview.
+AURA 1.0.8 adds AI Hotspot to the release candidate. Use the debug APK for a side-by-side install with the [Play Store app](https://play.google.com/store/apps/details?id=com.hawkfranklin.aura). Developer API remains a debug feature.
 
 ## Choose how to chat
 
@@ -12,7 +12,7 @@ AURA is an ad-free Android app for chatting with AI models on your phone. Downlo
 | --- | --- | --- |
 | On this device | Android phone | A downloaded model. Chat works offline. |
 | Online · OpenRouter | Third-party inference provider | Internet and an OpenRouter account |
-| AI Hotspot · AURA Link | Android phone, with chat in a computer browser | AURA Debug, a downloaded model, internet for pairing and a direct network path |
+| AI Hotspot · AURA Link | Android phone, with chat in a computer browser | AURA 1.0.8, a downloaded model, internet for pairing and a direct network path |
 | AI Hotspot · Developer API | Android phone, with a local API on the computer | AURA Debug, a downloaded model, a trusted local network and the desktop helper |
 
 On the phone, use **Chat** for conversations, **Ask Image** with a compatible model, or **Prompt Lab** to experiment with prompts. Search saved chats, rename conversations or export Markdown. Online chat supports streaming, Stop, Retry and continuation when the output limit cuts an answer short. A context budget limits how much history accompanies each online request.
@@ -28,15 +28,16 @@ Open the chat model picker, choose **On this device**, download a model and wait
 | AURA Chat 1B | 584 MB | `aura-chat-1b-int4.litertlm` |
 | AURA Vision 2B | 3.66 GB | `aura-vision-2b-int4.litertlm` |
 | Gemma 4 E2B | 2.59 GB | `aura-gemma-4-e2b-it.litertlm` |
+| AURA 4 E2B IT (Abliterated) | 5.07 GB | `aura-4-E2B-it-abliterated.litertlm` |
 | AURA 4 E4B IT (Abliterated) | 3.66 GB | `aura-4-E4B-it-abliterated.litertlm` |
 
-The [bundled catalog](android/app/src/main/assets/model_allowlist.json) selects files from [HawkFranklin-Research/AURA-models](https://huggingface.co/HawkFranklin-Research/AURA-models). Each entry uses `modelId` for the repository, `commitHash` for the revision and `modelFile` for the path. The download URL follows `https://huggingface.co/{modelId}/resolve/{commitHash}/{modelFile}`. E4B uses the tag `aura-4-e4b-it-abliterated-v1`. The other three use `main`. Upload and verify a new file before adding its catalog entry. Uploading weights alone does not update an installed app’s bundled list.
+The [bundled catalog](android/app/src/main/assets/model_allowlist.json) selects files from [HawkFranklin-Research/AURA-models](https://huggingface.co/HawkFranklin-Research/AURA-models). Each entry uses `modelId` for the repository, `commitHash` for the revision and `modelFile` for the path. The download URL follows `https://huggingface.co/{modelId}/resolve/{commitHash}/{modelFile}`. The abliterated E2B and E4B variants use `aura-4-e2b-it-abliterated-v1` and `aura-4-e4b-it-abliterated-v1`, respectively. The other three use `main`. Upload and verify a new file before adding its catalog entry. Uploading weights alone does not update an installed app’s bundled list.
 
 ## Connect a computer with AURA Link
 
 1. Start with the computer and phone on the same trusted Wi-Fi network or connect the computer to the phone’s hotspot. Both devices need internet during setup.
 2. On the computer, open **[aura.hawkfranklin.eu](https://aura.hawkfranklin.eu/)**. Wait for a QR code. Leave the tab open.
-3. In AURA Debug, open the chat model picker → **AI Hotspot** → **AURA Link**. Choose a downloaded model. Enable notifications if prompted so you can stop sharing.
+3. In AURA, open the chat model picker → **AI Hotspot** → **AURA Link**. Choose a downloaded model. Enable notifications if prompted so you can stop sharing.
 4. Tap **Scan QR code** and point the phone at the computer. Alternatively, display the six-character code on the website, enter it on the phone and tap **Connect with code**.
 5. Approve only the computer you expect. Once connected, type in the browser. No terminal, API key or second browser login is required.
 6. Use **Stop** in the browser to interrupt a reply and **New chat** to start over. End the session with **Stop sharing** on the phone or Stop in its notification.
@@ -94,19 +95,19 @@ cd android
 ./gradlew :app:testDebugUnitTest :app:lintDebug
 ```
 
-The debug APK is written to `android/app/build/outputs/apk/debug/app-debug.apk`. Record the commit and SHA-256 when testing. Multiple preview builds can share version 1.0.7 (25).
+The debug APK is written to `android/app/build/outputs/apk/debug/app-debug.apk`. Record the commit and SHA-256 when testing. The 1.0.8 build uses version code 26. With the release keystore configured, `./gradlew :app:bundleRelease` produces the signed bundle at `android/app/build/outputs/bundle/release/app-release.aab`.
 
 ### Preview status on 15 December 2026
 
 - Previous Pixel 7 checks covered local chat after backgrounding, desktop helper auto-login, same-tab reloads, API calls and brief locked-screen use through the helper.
 - The hosted website and Cloudflare Worker are deployed. Synthetic clients passed manual-code and QR-secret signaling, including simulated offer and answer exchange. These checks do not exercise a camera, WebRTC DataChannel connectivity or model inference.
-- **Pending on the updated APK** — complete both hosted pairing paths on a phone, stream a real reply, test cancellation, lock and resume, confirm isolation and stop sharing. Verify E4B separately. Follow the [device checklist](docs/ai-hotspot-device-test.md). The explicit website demo is simulated.
+- **Pending on the updated APK** — complete both hosted pairing paths on a phone, stream a real reply, test cancellation, lock and resume, confirm isolation and stop sharing. Verify E2B and E4B separately. Follow the [device checklist](docs/ai-hotspot-device-test.md). The explicit website demo is simulated.
 
 ## Operations and release
 
 The frontend deploys through GitHub Actions. Its DNS record points to GitHub Pages. The Worker has its own free Cloudflare hostname and requires no extra Hostinger DNS record. See the [deployment and monitoring guide](signaling-worker/README.md) for quotas, smoke checks and the optional VPS setup. Cloudflare account totals include unrelated projects. Filter by Worker before attributing usage to AURA.
 
-For Play releases, review [the 1.0.7 release notes](docs/release-1.0.7.md), signing and App Links, the store listing and screenshots, content rating, Data safety, permissions and target API requirements. Verify a Play-signed build on a testing track. Keep AI Hotspot disabled in production until device, privacy, foreground-service and network reviews are complete.
+For Play releases, review [the 1.0.7 release notes](docs/release-1.0.7.md), signing and App Links, the store listing and screenshots, content rating, Data safety, permissions and target API requirements. Verify a Play-signed build on a testing track. Follow the [1.0.8 release checklist](docs/release-1.0.8.md) before publishing AI Hotspot.
 
 ## Roadmap
 

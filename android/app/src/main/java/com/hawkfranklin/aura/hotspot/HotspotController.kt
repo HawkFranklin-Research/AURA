@@ -71,7 +71,7 @@ object HotspotController {
 
   @Synchronized
   fun start(context: Context, model: SharedModel, network: NetworkBinding, drain: () -> Unit) {
-    startMode(context, model, SharingMode.LocalApi(network), drain)
+    if (BuildConfig.DEBUG) startMode(context, model, SharingMode.LocalApi(network), drain)
   }
 
   @Synchronized
@@ -81,7 +81,7 @@ object HotspotController {
 
   @Synchronized
   private fun startMode(context: Context, model: SharedModel, mode: SharingMode, drain: () -> Unit) {
-    if (!BuildConfig.DEBUG || session != null) return
+    if (session != null) return
     if (!LocalInferenceCoordinator.reserve()) {
       mutable.value = SharingState(notice = "Wait for the phone model to finish, then try again.")
       return

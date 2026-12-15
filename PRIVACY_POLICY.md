@@ -14,15 +14,15 @@ public models or use local chat. Model downloads and optional Hugging Face
 access requests are sent directly to the model host. That host receives normal
 network information such as your IP address and requested file.
 
-## Optional AI Hotspot in preview builds
+## Optional AI Hotspot
 
 Sharing is off by default. In hosted AURA Link mode, GitHub Pages serves the website. The phone can use the camera to read a QR code or you can enter a code manually. Cloudflare processes temporary pairing codes, device and model labels and WebRTC connection details. Network addresses may be visible to the hosting and signaling services, Google and Cloudflare STUN services and the other peer. Chat text and replies use the direct encrypted WebRTC connection after approval. Only approve a computer you recognize.
 
-In Developer API mode, AURA listens on the private network address you select. The invitation contains a local address and temporary certificate fingerprint. If you copy it, your clipboard service may retain it. AURA uses the connecting computer’s local IP and a temporary approval code for pairing. Approve only a code matching the one shown on your computer.
+In the debug-only Developer API mode, AURA listens on the private network address you select. The invitation contains a local address and temporary certificate fingerprint. If you copy it, your clipboard service may retain it. AURA uses the connecting computer’s local IP and a temporary approval code for pairing. Approve only a code matching the one shown on your computer.
 
 AURA Link sends text from the approved computer over an encrypted connection to the model on your phone. The computer receives the shared model identifier and replies. AURA keeps the desktop conversation in memory, separate from saved phone chats. It does not send this traffic to OpenRouter. The Developer API helper displays temporary access credentials in the computer terminal. Protect your terminal history and any copies you make. Stop sharing from the app or notification to revoke access and discard the active model conversation. This cannot delete copies on the computer.
 
-The preview uses a connected-device foreground service, network permissions and a temporary wake lock during generation. Sharing can use battery and warm the phone.
+AI Hotspot uses a connected-device foreground service, network permissions and a temporary wake lock during generation. Sharing can use battery and warm the phone.
 
 ## Optional OpenRouter chat
 

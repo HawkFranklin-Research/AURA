@@ -104,6 +104,31 @@
         "llm_chat",
         "llm_prompt_lab"
       ]
+    },
+    {
+      "name": "AURA 4 E2B IT (Abliterated)",
+      "modelId": "HawkFranklin-Research/AURA-models",
+      "modelFile": "aura-4-E2B-it-abliterated.litertlm",
+      "description": "A Gemma 4 E2B IT variant packaged for on-device text chat and Prompt Lab with LiteRT-LM.",
+      "sizeInBytes": 5065244672,
+      "minDeviceMemoryInGb": 8,
+      "commitHash": "aura-4-e2b-it-abliterated-v1",
+      "url": "https://huggingface.co/HawkFranklin-Research/AURA-models/resolve/aura-4-e2b-it-abliterated-v1/aura-4-E2B-it-abliterated.litertlm?download=true",
+      "defaultConfig": {
+        "topK": 64,
+        "topP": 0.95,
+        "temperature": 1.0,
+        "maxTokens": 1024,
+        "accelerators": "cpu"
+      },
+      "taskTypes": [
+        "llm_chat",
+        "llm_prompt_lab"
+      ],
+      "bestForTaskTypes": [
+        "llm_chat",
+        "llm_prompt_lab"
+      ]
     }
   ]
 }

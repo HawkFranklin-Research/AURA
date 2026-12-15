@@ -48,8 +48,8 @@ android {
     applicationId = "com.hawkfranklin.aura"
     minSdk = 31
     targetSdk = 36
-    versionCode = 25
-    versionName = "1.0.7"
+    versionCode = 26
+    versionName = "1.0.8"
     buildConfigField("String", "OPENROUTER_CALLBACK_PATH", "\"/aura/openrouter/callback\"")
     manifestPlaceholders["openRouterCallbackPath"] = "/aura/openrouter/callback"
 

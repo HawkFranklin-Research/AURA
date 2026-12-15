@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.SecureFlagPolicy
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.qrcode.QRCodeWriter
+import com.hawkfranklin.aura.BuildConfig
 import com.hawkfranklin.aura.hotspot.*
 import kotlinx.coroutines.*
 
@@ -212,20 +213,22 @@ fun HotspotSheet(
       } else {
         state.notice?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
 
-        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-          SegmentedButton(
-            selected = selectedTab == 0,
-            onClick = { selectedTab = 0 },
-            shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
-          ) {
-            Text("AURA Link")
-          }
-          SegmentedButton(
-            selected = selectedTab == 1,
-            onClick = { selectedTab = 1 },
-            shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
-          ) {
-            Text("Developer API")
+        if (BuildConfig.DEBUG) {
+          SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+            SegmentedButton(
+              selected = selectedTab == 0,
+              onClick = { selectedTab = 0 },
+              shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
+            ) {
+              Text("AURA Link")
+            }
+            SegmentedButton(
+              selected = selectedTab == 1,
+              onClick = { selectedTab = 1 },
+              shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+            ) {
+              Text("Developer API")
+            }
           }
         }
 

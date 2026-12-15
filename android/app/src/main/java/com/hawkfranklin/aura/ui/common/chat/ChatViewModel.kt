@@ -236,28 +236,34 @@ abstract class ChatViewModel(private val dataStoreRepository: DataStoreRepositor
       return latestInput
     }
 
-    val transcript =
-      (_uiState.value.messagesByModel[model.name] ?: listOf())
-        .filterIsInstance<ChatMessageText>()
-        .filter { it.content.isNotBlank() }
-        .joinToString("\n") { message ->
-          val speaker = if (message.side == ChatSide.USER) "User" else "AURA"
-          "$speaker: ${message.content}"
-        }
+    val messages = _uiState.value.messagesByModel[model.name].orEmpty()
+      .filterIsInstance<ChatMessageText>()
+      .filter { it.content.isNotBlank() && it.side != ChatSide.SYSTEM }
 
     _uiState.update { it.copy(restoredContextModelNames = it.restoredContextModelNames - model.name) }
 
-    if (transcript.isBlank()) {
-      return latestInput
-    }
+    // The UI has already appended the current user turn. Keep it outside the restored transcript.
+    val previous = if (messages.lastOrNull()?.let {
+        it.side == ChatSide.USER && it.content == latestInput
+      } == true) messages.dropLast(1) else messages
+    val lastReply = previous.indexOfLast { it.side == ChatSide.AGENT }
+    if (lastReply < 0) return latestInput
+    val transcript = previous.take(lastReply + 1)
+      .takeLast(8)
+      .joinToString("\n") { message ->
+        val speaker = if (message.side == ChatSide.USER) "User" else "Assistant"
+        "$speaker: ${message.content.take(300)}"
+      }
 
     return """
-Previous conversation:
+Earlier chat for context:
 $transcript
 
-Continue the conversation and answer the user's latest request.
-"""
-      .trim()
+Current user request:
+$latestInput
+
+Answer the current request directly.
+""".trim()
   }
 
   fun getLastMessage(model: Model): ChatMessage? {

@@ -24,7 +24,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.os.bundleOf
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.hawkfranklin.aura.BuildConfig
 import com.hawkfranklin.aura.data.BuiltInTaskId
 import com.hawkfranklin.aura.firebaseAnalytics
 import com.hawkfranklin.aura.hotspot.HotspotController
@@ -102,7 +101,7 @@ fun LlmChatScreen(
       )
     }
   }
-  if (showSharing && BuildConfig.DEBUG)
+  if (showSharing)
     HotspotSheet(
       state = sharing,
       phoneBusy = local.inProgress || local.preparing || local.isResettingSession,
@@ -129,13 +128,10 @@ fun LlmChatScreen(
   if (showPicker)
     ChatModelPicker(
       sharing = sharing.active,
-      onShare =
-        if (BuildConfig.DEBUG)
-          ({
-            showPicker = false
-            showSharing = true
-          })
-        else null,
+      onShare = {
+        showPicker = false
+        showSharing = true
+      },
       task = task,
       modelManager = modelManagerViewModel,
       online = online,

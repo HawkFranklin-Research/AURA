@@ -11,9 +11,16 @@ import javax.net.ssl.*
 import okhttp3.tls.HandshakeCertificates
 import okhttp3.tls.HeldCertificate
 
-private val jsonCodec = GsonBuilder().serializeNulls().create()
+internal val jsonCodec = GsonBuilder().serializeNulls().create()
 
-class Reply(private val stream: OutputStream) {
+interface ReplySink {
+  fun json(status: Int, data: Any)
+  fun event(data: Any)
+  fun ping()
+  fun done()
+}
+
+class Reply(private val stream: OutputStream) : ReplySink {
   private var started = false
   private var events = false
 
@@ -32,12 +39,12 @@ class Reply(private val stream: OutputStream) {
     )
   }
 
-  fun json(status: Int, data: Any) {
+  override fun json(status: Int, data: Any) {
     begin(status, "application/json")
     write(jsonCodec.toJson(data))
   }
 
-  fun event(data: Any) {
+  override fun event(data: Any) {
     if (!started) {
       begin(200, "text/event-stream")
       events = true
@@ -45,9 +52,9 @@ class Reply(private val stream: OutputStream) {
     write("data: " + jsonCodec.toJson(data) + "\n\n")
   }
 
-  fun ping() = write(": ping\n\n")
+  override fun ping() = write(": ping\n\n")
 
-  fun done() = write("data: [DONE]\n\n")
+  override fun done() = write("data: [DONE]\n\n")
 
   fun fail(error: ApiError) {
     if (events) event(error.payload()) else if (!started) json(error.status, error.payload())

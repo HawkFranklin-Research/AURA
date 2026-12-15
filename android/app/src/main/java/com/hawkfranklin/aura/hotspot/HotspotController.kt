@@ -7,6 +7,11 @@ import com.hawkfranklin.aura.BuildConfig
 import com.hawkfranklin.aura.inference.LocalInferenceCoordinator
 import kotlinx.coroutines.flow.*
 
+sealed interface SharingMode {
+  data class LocalApi(val network: NetworkBinding) : SharingMode
+  data class WebRtcLink(val target: LinkTarget) : SharingMode
+}
+
 data class SharingState(
   val model: String? = null,
   val address: String = "",
@@ -16,6 +21,7 @@ data class SharingState(
   val busy: Boolean = false,
   val stopping: Boolean = false,
   val notice: String? = null,
+  val isWebRtc: Boolean = false,
 ) {
   val active
     get() = model != null
@@ -26,13 +32,18 @@ data class SharingState(
         stopping -> "Stopping…"
         busy -> "Generating"
         peer != null -> "Connected"
-        approval != null -> "Check pairing code"
+        approval != null -> "Approve computer"
         address.isNotBlank() -> "Waiting for computer"
+        isWebRtc -> "Connecting to AURA Link…"
         else -> "Starting…"
       }
 }
 
-class SharingSession(val model: SharedModel, val network: NetworkBinding, drain: () -> Unit) {
+class SharingSession(
+  val model: SharedModel,
+  val mode: SharingMode,
+  drain: () -> Unit,
+) {
   private var releasePhone: (() -> Unit)? = drain
 
   fun drain() {
@@ -43,6 +54,7 @@ class SharingSession(val model: SharedModel, val network: NetworkBinding, drain:
 
   val id = secret()
   @Volatile var pairing: PairingManager? = null
+  @Volatile var webRtc: WebRtcLinkSession? = null
   @Volatile var stopReason: String? = null
 
   fun update(change: (SharingState) -> SharingState) {
@@ -59,14 +71,24 @@ object HotspotController {
 
   @Synchronized
   fun start(context: Context, model: SharedModel, network: NetworkBinding, drain: () -> Unit) {
+    startMode(context, model, SharingMode.LocalApi(network), drain)
+  }
+
+  @Synchronized
+  fun startLink(context: Context, model: SharedModel, target: LinkTarget, drain: () -> Unit) {
+    startMode(context, model, SharingMode.WebRtcLink(target), drain)
+  }
+
+  @Synchronized
+  private fun startMode(context: Context, model: SharedModel, mode: SharingMode, drain: () -> Unit) {
     if (!BuildConfig.DEBUG || session != null) return
     if (!LocalInferenceCoordinator.reserve()) {
       mutable.value = SharingState(notice = "Wait for the phone model to finish, then try again.")
       return
     }
-    val current = SharingSession(model, network, drain)
+    val current = SharingSession(model, mode, drain)
     session = current
-    mutable.value = SharingState(model = model.name)
+    mutable.value = SharingState(model = model.name, isWebRtc = mode is SharingMode.WebRtcLink)
     try {
       context.startForegroundService(
         Intent(context, HotspotService::class.java).putExtra("id", current.id)
@@ -82,8 +104,10 @@ object HotspotController {
   }
 
   fun decide(context: Context, id: String, allow: Boolean) {
-    if (!context.getSystemService(KeyguardManager::class.java).isDeviceLocked)
+    if (!context.getSystemService(KeyguardManager::class.java).isDeviceLocked) {
       session?.pairing?.decide(id, allow)
+      session?.webRtc?.decide(id, allow)
+    }
   }
 
   fun stop(reason: String = "Sharing stopped.", current: SharingSession? = session) {
@@ -93,6 +117,7 @@ object HotspotController {
       mutable.update { it.copy(stopping = true, invitation = "", approval = null, notice = reason) }
     }
     current?.pairing?.revoke()
+    current?.webRtc?.close()
   }
 
   @Synchronized

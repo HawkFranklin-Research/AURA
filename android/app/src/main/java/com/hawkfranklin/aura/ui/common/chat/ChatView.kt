@@ -51,7 +51,11 @@ import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -113,9 +117,22 @@ fun ChatView(
   var showImageViewer by remember { mutableStateOf(false) }
 
   val context = LocalContext.current
+  val lifecycleOwner = LocalLifecycleOwner.current
   val scope = rememberCoroutineScope()
   val drawerState = rememberDrawerState(DrawerValue.Closed)
   var navigatingUp by remember { mutableStateOf(false) }
+  var resumeTick by remember { mutableIntStateOf(0) }
+
+  DisposableEffect(lifecycleOwner) {
+    val observer = LifecycleEventObserver { _, event ->
+      if (event == Lifecycle.Event.ON_RESUME) {
+        navigatingUp = false
+        resumeTick++
+      }
+    }
+    lifecycleOwner.lifecycle.addObserver(observer)
+    onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+  }
 
   val handleNavigateUp = {
     navigatingUp = true
@@ -131,10 +148,10 @@ fun ChatView(
 
   LaunchedEffect(Unit) { viewModel.loadChatSessions() }
 
-  // Initialize model when model/download state changes.
+  // Initialize model when model/download state changes or after returning to foreground.
   val curDownloadStatus = modelManagerUiState.modelDownloadStatus[selectedModel.name]
   val sharing by com.hawkfranklin.aura.hotspot.HotspotController.state.collectAsState()
-  LaunchedEffect(curDownloadStatus, selectedModel.name, sharing.active) {
+  LaunchedEffect(curDownloadStatus, selectedModel.name, sharing.active, resumeTick) {
     if (!navigatingUp && !sharing.active) {
       if (curDownloadStatus?.status == ModelDownloadStatusType.SUCCEEDED) {
         Log.d(TAG, "Initializing model '${selectedModel.name}' from ChatView launched effect")

@@ -1,0 +1,12 @@
+name = "aura-link-signaling"
+main = "src/index.js"
+compatibility_date = "2025-10-01"
+
+[durable_objects]
+bindings = [
+  { name = "PAIRING_HUB", class_name = "PairingHub" }
+]
+
+[[migrations]]
+tag = "v1"
+new_classes = ["PairingHub"]

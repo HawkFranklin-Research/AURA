@@ -90,6 +90,9 @@ class Handler(BaseHTTPRequestHandler):
             or self.headers.get("Sec-Fetch-Site") == "cross-site"
         ):
             return self.error(403, "Local requests only")
+        if self.command == "GET" and self.path == "/favicon.ico":
+            self.begin(204, "image/x-icon")
+            return
         if self.command == "GET" and self.path in ASSETS:
             name, kind = ASSETS[self.path]
             self.begin(200, kind)
@@ -204,10 +207,10 @@ def main():
         print("One-time browser code", server.login)
         print("API base URL", server.origin + "/v1")
         print("Private local API key", server.api_key)
-        print("Keep this terminal private. Press Ctrl+C to quit.")
+        print("Keep this terminal private. Press Ctrl+C to quit.", flush=True)
         threading.Thread(target=server.monitor, daemon=True).start()
         try:
-            webbrowser.open(server.origin)
+            webbrowser.open(server.origin + "#code=" + server.login)
             server.serve_forever()
         finally:
             server._closed.set()

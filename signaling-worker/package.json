@@ -1,0 +1,7 @@
+{
+  "name": "aura-link-signaling",
+  "private": true,
+  "type": "module",
+  "scripts": {"start": "node src/server.js"},
+  "dependencies": {"ws": "8.23.2"}
+}

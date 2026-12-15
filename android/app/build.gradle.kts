@@ -108,6 +108,7 @@ dependencies {
   implementation("com.squareup.okhttp3:okhttp:4.12.0")
   implementation("com.squareup.okhttp3:okhttp-tls:4.12.0")
   implementation("com.google.zxing:core:3.5.3")
+  implementation("io.github.webrtc-sdk:android:125.6422.06")
   implementation("androidx.browser:browser:1.4.0")
   implementation(libs.androidx.core.ktx)
   implementation(libs.androidx.lifecycle.runtime.ktx)

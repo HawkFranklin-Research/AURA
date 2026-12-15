@@ -45,10 +45,12 @@ fun HotspotSheet(
   phoneBusy: Boolean,
   downloaded: Set<String>,
   start: (SharedModel, NetworkBinding) -> Unit,
+  startLink: (SharedModel, LinkTarget) -> Unit,
   choose: () -> Unit,
   dismiss: () -> Unit,
 ) {
   val context = LocalContext.current
+  var selectedTab by remember { mutableIntStateOf(0) } // 0 = AURA Link (WebRTC), 1 = Developer API
   var refresh by remember { mutableIntStateOf(0) }
   var networks by remember { mutableStateOf<List<NetworkBinding>>(emptyList()) }
   var models by remember { mutableStateOf<List<SharedModel>>(emptyList()) }
@@ -56,10 +58,37 @@ fun HotspotSheet(
   var network by remember { mutableStateOf<NetworkBinding?>(null) }
   var loading by remember { mutableStateOf(true) }
   var permissionNotice by remember { mutableStateOf(false) }
+  var showQrScanner by remember { mutableStateOf(false) }
+  var manualCode by remember { mutableStateOf("") }
+  var codeError by remember { mutableStateOf<String?>(null) }
+  var pendingLinkTarget by remember { mutableStateOf<LinkTarget?>(null) }
+
   val permission =
-    rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-      permissionNotice = !it
+    rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+      permissionNotice = !granted
+      if (granted) {
+        val target = pendingLinkTarget
+        val chosenModel = model
+        pendingLinkTarget = null
+        if (target != null && chosenModel != null) {
+          startLink(chosenModel, target)
+        }
+      }
     }
+
+  fun launchLinkWithPermission(chosenModel: SharedModel, target: LinkTarget) {
+    if (
+      Build.VERSION.SDK_INT >= 33 &&
+        context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
+          PackageManager.PERMISSION_GRANTED
+    ) {
+      pendingLinkTarget = target
+      permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+    } else {
+      startLink(chosenModel, target)
+    }
+  }
+
   LaunchedEffect(refresh, state.active, downloaded) {
     if (!state.active) {
       loading = true
@@ -76,6 +105,18 @@ fun HotspotSheet(
       loading = false
     }
   }
+
+  if (showQrScanner) {
+    QrScannerDialog(
+      onScanned = { target ->
+        showQrScanner = false
+        val chosen = model
+        if (chosen != null) launchLinkWithPermission(chosen, target)
+      },
+      onDismiss = { showQrScanner = false },
+    )
+  }
+
   ModalBottomSheet(
     onDismissRequest = dismiss,
     properties =
@@ -101,9 +142,12 @@ fun HotspotSheet(
             state.notice?.takeIf { it.contains("Restart") }?.let { Text(it) }
           }
           approval != null -> {
-            Text("Approve ${approval.peer} only if this code matches the computer.")
+            Text(
+              if (state.isWebRtc) "Allow ${approval.peer} to chat using ${state.model}?"
+              else "Approve ${approval.peer} only if this code matches the computer."
+            )
             Text(approval.code, style = MaterialTheme.typography.displayMedium)
-            Row {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
               Button(onClick = { HotspotController.decide(context, approval.id, true) }) {
                 Text("Approve")
               }
@@ -114,7 +158,10 @@ fun HotspotSheet(
           }
           state.peer != null ->
             Text(
-              "Paired with ${state.peer}. Keep both devices on this network. Sharing stops after 15 minutes of inactivity."
+              if (state.isWebRtc)
+                "Connected directly to ${state.peer} via encrypted WebRTC. Sharing stops after 15 minutes of inactivity."
+              else
+                "Paired with ${state.peer}. Keep both devices on this network. Sharing stops after 15 minutes of inactivity."
             )
           state.invitation.isNotEmpty() -> {
             Text(
@@ -150,7 +197,10 @@ fun HotspotSheet(
               Text("Copy invitation")
             }
           }
-          else -> LinearProgressIndicator(Modifier.fillMaxWidth())
+          else -> {
+            LinearProgressIndicator(Modifier.fillMaxWidth())
+            state.notice?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+          }
         }
         Button(
           onClick = { HotspotController.stop() },
@@ -161,38 +211,116 @@ fun HotspotSheet(
         }
       } else {
         state.notice?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
-        Text(
-          "Use a downloaded model from your computer over trusted Wi-Fi or your phone’s hotspot. Connect both devices first."
-        )
+
+        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+          SegmentedButton(
+            selected = selectedTab == 0,
+            onClick = { selectedTab = 0 },
+            shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
+          ) {
+            Text("AURA Link")
+          }
+          SegmentedButton(
+            selected = selectedTab == 1,
+            onClick = { selectedTab = 1 },
+            shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+          ) {
+            Text("Developer API")
+          }
+        }
+
         if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
         else {
           Text("Downloaded models", style = MaterialTheme.typography.titleMedium)
           if (models.isEmpty()) TextButton(onClick = choose) { Text("Download a model first") }
           models.forEach { item -> Choice(item.name, model == item) { model = item } }
-          Text("Network interface", style = MaterialTheme.typography.titleMedium)
-          networks.forEach { item -> Choice(item.label, network == item) { network = item } }
-          if (networks.isEmpty()) Text("No private Wi-Fi or hotspot address found.")
-          TextButton(onClick = { refresh++ }) { Text("Refresh networks and models") }
-          Text(
-            "The computer you approve can send prompts and keep replies. Desktop chats stay out of phone history and OpenRouter. Sharing pauses local chat, resets its model context and uses battery. Recent text can be restored, but images and audio must be sent again. Stop anytime from the notification."
-          )
-          if (phoneBusy) Text("Wait for your phone conversation to finish.")
-          if (permissionNotice)
-            Text("Enable notifications in Android settings so Stop is always available.")
-          Button(
-            modifier = Modifier.fillMaxWidth(),
-            enabled = !phoneBusy && model != null && network != null,
-            onClick = {
-              if (
-                Build.VERSION.SDK_INT >= 33 &&
-                  context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
-                    PackageManager.PERMISSION_GRANTED
-              )
-                permission.launch(Manifest.permission.POST_NOTIFICATIONS)
-              else start(requireNotNull(model), requireNotNull(network))
-            },
-          ) {
-            Text("Start sharing")
+
+          if (selectedTab == 0) {
+            // AURA Link (WhatsApp Web style)
+            Surface(
+              color = MaterialTheme.colorScheme.surfaceVariant,
+              shape = MaterialTheme.shapes.medium,
+              modifier = Modifier.fillMaxWidth(),
+            ) {
+              Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Open on your computer", style = MaterialTheme.typography.labelMedium)
+                Text("aura.hawkfranklin.eu", style = MaterialTheme.typography.titleMedium)
+                Text(
+                  "Scan the QR code shown in your browser. Prompts and replies travel directly over an encrypted connection.",
+                  style = MaterialTheme.typography.bodySmall,
+                )
+              }
+            }
+
+            if (phoneBusy) Text("Wait for your phone conversation to finish.")
+            if (permissionNotice)
+              Text("Enable notifications in Android settings so Stop is always available.")
+
+            Button(
+              modifier = Modifier.fillMaxWidth(),
+              enabled = !phoneBusy && model != null,
+              onClick = { showQrScanner = true },
+            ) {
+              Text("Scan QR code")
+            }
+
+            OutlinedTextField(
+              value = manualCode,
+              onValueChange = {
+                manualCode = it
+                codeError = null
+              },
+              label = { Text("Or enter 6-character code") },
+              singleLine = true,
+              isError = codeError != null,
+              supportingText = codeError?.let { err -> { Text(err) } },
+              modifier = Modifier.fillMaxWidth(),
+            )
+
+            OutlinedButton(
+              modifier = Modifier.fillMaxWidth(),
+              enabled = !phoneBusy && model != null && manualCode.trim().isNotEmpty(),
+              onClick = {
+                val target = LinkTarget.parse(manualCode)
+                if (target == null) {
+                  codeError = "Enter the 6-character code or aura-link:// URI from aura.hawkfranklin.eu."
+                } else {
+                  launchLinkWithPermission(requireNotNull(model), target)
+                }
+              },
+            ) {
+              Text("Connect with code")
+            }
+          } else {
+            // Developer API (Existing local HTTPS + bridge.py)
+            Text(
+              "Use a downloaded model with OpenAI-compatible tools or the local desktop bridge over Wi-Fi or hotspot."
+            )
+            Text("Network interface", style = MaterialTheme.typography.titleMedium)
+            networks.forEach { item -> Choice(item.label, network == item) { network = item } }
+            if (networks.isEmpty()) Text("No private Wi-Fi or hotspot address found.")
+            TextButton(onClick = { refresh++ }) { Text("Refresh networks and models") }
+            Text(
+              "The computer you approve can send prompts and keep replies. Desktop chats stay out of phone history and OpenRouter. Sharing pauses local chat, resets its model context and uses battery. Stop anytime from the notification."
+            )
+            if (phoneBusy) Text("Wait for your phone conversation to finish.")
+            if (permissionNotice)
+              Text("Enable notifications in Android settings so Stop is always available.")
+            Button(
+              modifier = Modifier.fillMaxWidth(),
+              enabled = !phoneBusy && model != null && network != null,
+              onClick = {
+                if (
+                  Build.VERSION.SDK_INT >= 33 &&
+                    context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
+                      PackageManager.PERMISSION_GRANTED
+                )
+                  permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                else start(requireNotNull(model), requireNotNull(network))
+              },
+            ) {
+              Text("Start local API sharing")
+            }
           }
         }
       }

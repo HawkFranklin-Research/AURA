@@ -83,6 +83,9 @@ class HotspotService : Service() {
         last.set(SystemClock.elapsedRealtime())
       }
       fun guard() {
+        val networkLost =
+          (session.mode as? SharingMode.LocalApi)?.let { it.network !in NetworkBinding.available(this) }
+            ?: false
         val reason =
           when {
             session.stopReason != null -> session.stopReason
@@ -91,7 +94,7 @@ class HotspotService : Service() {
             !battery.isCharging &&
               battery.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) in 0..14 ->
               "Battery below 15%. Plug in before sharing."
-            session.network !in NetworkBinding.available(this) ->
+            networkLost ->
               "Network changed. Start a new session."
             !notifications.areNotificationsEnabled() ||
               notifications.getNotificationChannel(channel).importance == 0 ->
@@ -112,25 +115,56 @@ class HotspotService : Service() {
           session.update { it.copy(busy = busy) }
         }
         .use { generator ->
-          failure = "Could not share on that network. Check local network access and try again."
-          guard()
-          val pairing =
-            PairingManager(SystemClock::elapsedRealtime) { approval, peer ->
-              if (peer != null) touch()
-              session.update {
-                it.copy(
-                  approval = approval,
-                  peer = peer,
-                  invitation = if (peer == null) it.invitation else "",
-                )
+          when (val mode = session.mode) {
+            is SharingMode.LocalApi -> {
+              failure = "Could not share on that network. Check local network access and try again."
+              guard()
+              val pairing =
+                PairingManager(SystemClock::elapsedRealtime) { approval, peer ->
+                  if (peer != null) touch()
+                  session.update {
+                    it.copy(
+                      approval = approval,
+                      peer = peer,
+                      invitation = if (peer == null) it.invitation else "",
+                    )
+                  }
+                }
+              session.pairing = pairing
+              HotspotServer(mode.network, session.model, pairing, generator, ::touch).use { server ->
+                session.update { it.copy(address = server.address, invitation = server.invitation) }
+                server.serve(::guard)
               }
             }
-          session.pairing = pairing
-          HotspotServer(session.network, session.model, pairing, generator, ::touch).use { server ->
-            session.update { it.copy(address = server.address, invitation = server.invitation) }
-            server.serve(::guard)
+
+            is SharingMode.WebRtcLink -> {
+              failure = "Could not connect to AURA Link. Check your network and try again."
+              guard()
+              WebRtcLinkSession(
+                  context = this,
+                  model = session.model,
+                  target = mode.target,
+                  generator = generator,
+                  touch = ::touch,
+                ) { approval, peer, notice ->
+                  if (peer != null) touch()
+                  session.update {
+                    it.copy(
+                      approval = approval,
+                      peer = peer,
+                      notice = notice ?: it.notice,
+                    )
+                  }
+                }
+                .use { link ->
+                  session.webRtc = link
+                  link.run(::guard)
+                }
+            }
           }
         }
+    } catch (e: IllegalStateException) {
+      if (!e.message.isNullOrBlank()) failure = e.message!!
     } catch (_: Exception) {
       // Only publish actionable, non-sensitive status messages.
     } finally {

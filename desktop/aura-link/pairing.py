@@ -78,6 +78,7 @@ class Phone:
         print(
             "Check this code on your phone and approve only if it matches:",
             ticket["code"],
+            flush=True,
         )
         for _ in range(120):
             time.sleep(1)

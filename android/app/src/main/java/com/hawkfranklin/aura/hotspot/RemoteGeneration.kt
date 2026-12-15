@@ -43,7 +43,7 @@ class RemoteGeneration(
   }
 
   @OptIn(ExperimentalApi::class)
-  fun run(prompt: Prompt, output: Reply, disconnected: AtomicBoolean) {
+  fun run(prompt: Prompt, output: ReplySink, disconnected: AtomicBoolean) {
     if (!lock.tryLock()) throw ApiError(429, "busy")
     var wake: PowerManager.WakeLock? = null
     try {

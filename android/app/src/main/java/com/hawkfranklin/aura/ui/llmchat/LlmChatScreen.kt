@@ -116,6 +116,10 @@ fun LlmChatScreen(
         HotspotController.start(context, model, network, modelManagerViewModel::releasePhoneModels)
         if (HotspotController.state.value.active) viewModel.markPhoneContextForRestore()
       },
+      startLink = { model, target ->
+        HotspotController.startLink(context, model, target, modelManagerViewModel::releasePhoneModels)
+        if (HotspotController.state.value.active) viewModel.markPhoneContextForRestore()
+      },
       choose = {
         showSharing = false
         showPicker = true
@@ -242,6 +246,14 @@ fun ChatViewWrapper(
         }
       }
       if ((text.isNotEmpty() && chatMessageText != null) || audioMessages.isNotEmpty()) {
+        if (
+          model.instance == null &&
+            !com.hawkfranklin.aura.hotspot.HotspotController.state.value.active &&
+            modelManagerViewModel.uiState.value.modelDownloadStatus[model.name]?.status ==
+              com.hawkfranklin.aura.data.ModelDownloadStatusType.SUCCEEDED
+        ) {
+          modelManagerViewModel.initializeModel(context = context, task = task, model = model)
+        }
         modelManagerViewModel.addTextInputHistory(text)
         viewModel.generateResponse(
           context = context,

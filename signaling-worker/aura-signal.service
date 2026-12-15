@@ -1,0 +1,18 @@
+[Unit]
+Description=AURA Link signaling
+After=network.target
+
+[Service]
+Type=simple
+User=aura-signal
+WorkingDirectory=/opt/aura-signal
+ExecStart=/usr/bin/node /opt/aura-signal/src/server.js
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+
+[Install]
+WantedBy=multi-user.target

@@ -15,20 +15,58 @@ async function request(path, options = {}, token = key) {
   return result;
 }
 
+const SESSION_KEY = "aura_local_browser_key";
+
+async function finishConnect() {
+  model = (await (await request("/v1/models")).json()).data[0].id;
+  el("model").textContent = "● Connected · " + model;
+  el("welcome").hidden = true;
+  el("chat").hidden = el("reset").hidden = false;
+  el("notice").textContent = "";
+  el("prompt").focus();
+}
+
+async function loginWithCode(code) {
+  if (!key) {
+    key = (await (await request("/login", {method:"POST"}, code)).json()).key;
+    try { sessionStorage.setItem(SESSION_KEY, key); } catch {}
+  }
+  await finishConnect();
+}
+
 el("login").onsubmit = async event => {
   event.preventDefault();
   try {
     const code = el("code").value.trim();
     el("code").value = "";
-    if (!key) key = (await (await request("/login", {method:"POST"}, code)).json()).key;
-    model = (await (await request("/v1/models")).json()).data[0].id;
-    el("model").textContent = "● Connected · " + model;
-    el("welcome").hidden = true;
-    el("chat").hidden = el("reset").hidden = false;
-    el("notice").textContent = "";
-    el("prompt").focus();
+    await loginWithCode(code);
   } catch (error) { el("notice").textContent = error.message; }
 };
+
+// Auto-connect from URL fragment (#code=...) or recover across tab refreshes
+(async () => {
+  const hash = window.location.hash || "";
+  const match = hash.match(/code=([^&]+)/);
+  if (match) {
+    history.replaceState(null, "", window.location.pathname);
+    try {
+      await loginWithCode(decodeURIComponent(match[1]));
+      return;
+    } catch (error) {
+      el("notice").textContent = error.message;
+    }
+  }
+  try {
+    const cached = sessionStorage.getItem(SESSION_KEY);
+    if (cached) {
+      key = cached;
+      await finishConnect();
+    }
+  } catch {
+    key = null;
+    try { sessionStorage.removeItem(SESSION_KEY); } catch {}
+  }
+})();
 
 function bubble(user, text) {
   const article = document.createElement("article");

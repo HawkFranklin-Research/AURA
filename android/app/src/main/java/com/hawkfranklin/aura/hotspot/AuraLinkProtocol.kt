@@ -3,7 +3,7 @@ package com.hawkfranklin.aura.hotspot
 import java.net.URI
 import java.net.URLDecoder
 
-const val DEFAULT_SIGNAL_URL = "wss://signal.aura.hawkfranklin.eu"
+const val DEFAULT_SIGNAL_URL = "wss://aura-link-signaling.vatsal1804.workers.dev"
 const val AURA_LINK_CHANNEL_LABEL = "aura-chat-v1"
 const val AURA_LINK_PROTOCOL_VERSION = 1
 

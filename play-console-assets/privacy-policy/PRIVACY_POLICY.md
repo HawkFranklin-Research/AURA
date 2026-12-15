@@ -16,9 +16,11 @@ network information such as your IP address and requested file.
 
 ## Optional AI Hotspot in preview builds
 
-Sharing is off by default. When you turn it on, AURA listens on the private network address you select. The invitation contains a local address and temporary certificate fingerprint. If you copy it, your clipboard service may retain it. AURA uses the connecting computer’s local IP and a temporary approval code for pairing. Approve only a code matching the one shown on your computer.
+Sharing is off by default. In hosted AURA Link mode, GitHub Pages serves the website. The phone can use the camera to read a QR code or you can enter a code manually. Cloudflare processes temporary pairing codes, device and model labels and WebRTC connection details. Network addresses may be visible to the hosting and signaling services, Google and Cloudflare STUN services and the other peer. Chat text and replies use the direct encrypted WebRTC connection after approval. Only approve a computer you recognize.
 
-AURA Link sends text from the approved computer over an encrypted connection to the model on your phone. The computer receives the shared model identifier and replies. AURA keeps the desktop conversation in memory, separate from saved phone chats. It does not send this traffic to OpenRouter. AURA Link displays temporary access credentials in the computer terminal. Protect your terminal history and any copies you make. Stop sharing from the app or notification to revoke access and discard the active model conversation. This cannot delete copies on the computer.
+In Developer API mode, AURA listens on the private network address you select. The invitation contains a local address and temporary certificate fingerprint. If you copy it, your clipboard service may retain it. AURA uses the connecting computer’s local IP and a temporary approval code for pairing. Approve only a code matching the one shown on your computer.
+
+AURA Link sends text from the approved computer over an encrypted connection to the model on your phone. The computer receives the shared model identifier and replies. AURA keeps the desktop conversation in memory, separate from saved phone chats. It does not send this traffic to OpenRouter. The Developer API helper displays temporary access credentials in the computer terminal. Protect your terminal history and any copies you make. Stop sharing from the app or notification to revoke access and discard the active model conversation. This cannot delete copies on the computer.
 
 The preview uses a connected-device foreground service, network permissions and a temporary wake lock during generation. Sharing can use battery and warm the phone.
 
@@ -95,10 +97,10 @@ subject to Android's behavior and any earlier backups.
 
 ## Permissions
 
-- Internet: model downloads, optional authentication/catalog requests and online chat.
-- Camera/photos: local image input, when you choose that feature.
+- Internet: model downloads, optional authentication/catalog requests, online chat and optional AI Hotspot connectivity.
+- Camera/photos: local image input and optional camera scanning of AURA Link QR codes.
 - Microphone: local audio input and device speech recognition features.
-- Notifications/foreground service: model download progress and completion.
+- Notifications/foreground service: model download progress, completion and active sharing controls.
 
 Device dictation uses Android's configured speech recognition service. Its
 processing, network use and policies depend on the service installed on your

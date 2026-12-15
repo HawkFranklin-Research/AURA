@@ -6,6 +6,9 @@ const SESSION_TTL_MS = 120_000;
 export default {
   async fetch(request, env) {
     const upgrade = request.headers.get("Upgrade");
+    const origin = request.headers.get("Origin");
+    if (origin && origin !== "https://aura.hawkfranklin.eu") return new Response("Forbidden", { status: 403 });
+    if (new URL(request.url).pathname !== "/") return new Response("Unknown route", { status: 404 });
     if (upgrade !== "websocket") {
       return new Response("AURA Link Signaling Service (WebSocket only)", {
         status: 200,

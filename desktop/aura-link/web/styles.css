@@ -1,0 +1,31 @@
+:root {color-scheme: dark; font: 16px/1.55 system-ui,sans-serif; color:#f0f2fb; background:#101218; --line:#30333f; --muted:#acb1c1; --mint:#a1eed0}
+* {box-sizing:border-box}
+body {margin:0; display:flex; flex-direction:column; min-height:100dvh}
+header,.actions,#login,.brand {display:flex; align-items:center; gap:12px}
+header,.actions {justify-content:space-between}
+header {padding:20px 5vw; border-bottom:1px solid var(--line)}
+.brand {font-weight:700; letter-spacing:.08em; font-size:19px; gap:7px}
+.brand span:last-child {color:var(--muted); font-weight:400; letter-spacing:0}
+.mark {width:24px; height:24px; border:4px solid var(--mint); border-radius:50%; margin-right:6px; box-shadow:inset -5px -3px #6b77af}
+main {width:min(90%,800px); margin:auto}
+#welcome,#empty {margin:10vh auto; max-width:540px}
+#empty,footer,#model {text-align:center}
+h1 {font-size:clamp(30px,5vw,47px); line-height:1.1; letter-spacing:-.045em; margin:.4em 0}
+p,footer,.actions span {color:var(--muted)}
+.eyebrow,#model,strong {color:var(--mint); font-size:13px; font-weight:650; letter-spacing:.08em}
+#model {padding:22px 0; overflow-wrap:anywhere}
+button,input,textarea {font:inherit; color:inherit; border-radius:12px; border:1px solid var(--line); background:#1a1d27; padding:10px 16px}
+button {cursor:pointer; font-weight:600}
+button:hover {filter:brightness(1.13)}
+button:disabled {opacity:.5; cursor:default}
+.primary {color:#102e25; background:var(--mint)}
+input {flex:1; min-width:0}
+#compose {position:sticky; bottom:14px; background:#1a1d27; border:1px solid var(--line); border-radius:20px; padding:12px; box-shadow:0 0 18px #101218}
+textarea {width:100%; border:0; resize:vertical; padding:8px; min-height:62px; max-height:36vh}
+.actions span,footer {font-size:13px; padding:6px}
+article {padding:18px 2px; overflow-wrap:anywhere}
+article.user {background:#202430; border-radius:18px; padding:14px 20px; width:fit-content; max-width:88%; margin-left:auto}
+article.user strong {color:#c3c9fe}
+article div {white-space:pre-wrap; margin-top:6px}
+#notice {color:#ffd0a3}
+footer {padding:18px}

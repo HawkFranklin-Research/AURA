@@ -16,6 +16,7 @@
 
 package com.hawkfranklin.aura.ui.llmsingleturn
 
+import com.hawkfranklin.aura.inference.LocalInferenceCoordinator
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -71,12 +72,14 @@ class LlmSingleTurnViewModel @Inject constructor() : ViewModel() {
   val uiState = _uiState.asStateFlow()
 
   fun generateResponse(task: Task, model: Model, input: String) {
+    if (LocalInferenceCoordinator.reserved) return
     viewModelScope.launch(Dispatchers.Default) {
       setInProgress(true)
       setPreparing(true)
 
       // Wait for instance to be initialized.
       while (model.instance == null) {
+        if (LocalInferenceCoordinator.reserved) { setPreparing(false); setInProgress(false); return@launch }
         delay(100)
       }
 
@@ -94,7 +97,7 @@ class LlmSingleTurnViewModel @Inject constructor() : ViewModel() {
       delay(500)
 
       // Run inference.
-      val instance = model.instance as LlmModelInstance
+      val instance = model.instance as? LlmModelInstance ?: run { setPreparing(false); setInProgress(false); return@launch }
       var firstRun = true
       var timeToFirstToken = 0f
       var firstTokenTs = 0L
@@ -224,7 +227,7 @@ class LlmSingleTurnViewModel @Inject constructor() : ViewModel() {
     Log.d(TAG, "Stopping response for model ${model.name}...")
     viewModelScope.launch(Dispatchers.Default) {
       setInProgress(false)
-      val instance = model.instance as LlmModelInstance
+      val instance = model.instance as? LlmModelInstance ?: run { setPreparing(false); setInProgress(false); return@launch }
       instance.conversation.cancelProcess()
     }
   }

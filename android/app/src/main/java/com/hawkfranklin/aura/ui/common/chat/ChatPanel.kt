@@ -160,6 +160,7 @@ fun ChatPanel(
       audioClipMessageCount
     }
 
+  val sharing by com.hawkfranklin.aura.hotspot.HotspotController.state.collectAsState()
   var curMessage by remember { mutableStateOf("") } // Correct state
   val focusManager = LocalFocusManager.current
 
@@ -585,7 +586,7 @@ fun ChatPanel(
         modelManagerViewModel = modelManagerViewModel,
         curMessage = curMessage,
         inProgress = uiState.inProgress,
-        isResettingSession = uiState.isResettingSession,
+        isResettingSession = uiState.isResettingSession || sharing.active,
         modelPreparing = uiState.preparing,
         imageCount = imageCountToLastConfigChange,
         audioClipMessageCount = audioClipMesssageCountToLastconfigChange,

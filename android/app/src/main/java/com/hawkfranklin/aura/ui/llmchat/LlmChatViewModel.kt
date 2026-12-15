@@ -16,6 +16,7 @@
 
 package com.hawkfranklin.aura.ui.llmchat
 
+import com.hawkfranklin.aura.inference.LocalInferenceCoordinator
 import android.content.Context
 import android.graphics.Bitmap
 import android.util.Log
@@ -80,6 +81,7 @@ open class LlmChatViewModelBase(dataStoreRepository: DataStoreRepository) :
     audioMessages: List<ChatMessageAudioClip> = listOf(),
     onError: (String) -> Unit,
   ) {
+    if (LocalInferenceCoordinator.reserved) return
     if (uiState.value.inProgress) return
     val generation = generationFence.next()
     setInProgress(true)
@@ -106,7 +108,7 @@ open class LlmChatViewModelBase(dataStoreRepository: DataStoreRepository) :
       if (!generationFence.accepts(generation)) return@launch
 
       // Run inference.
-      val instance = model.instance as LlmModelInstance
+      val instance = model.instance as? LlmModelInstance ?: run { setPreparing(false); setInProgress(false); return@launch }
       var prefillTokens = images.size * 257
       val audioClips: MutableList<ByteArray> = mutableListOf()
       for (audioMessage in audioMessages) {
@@ -279,6 +281,7 @@ open class LlmChatViewModelBase(dataStoreRepository: DataStoreRepository) :
     viewModelScope.launch(Dispatchers.Default) {
       // Wait for model to be initialized.
       while (model.instance == null) {
+        if (LocalInferenceCoordinator.reserved) { setPreparing(false); setInProgress(false); return@launch }
         delay(100)
       }
 

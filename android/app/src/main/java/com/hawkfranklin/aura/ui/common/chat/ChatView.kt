@@ -133,8 +133,9 @@ fun ChatView(
 
   // Initialize model when model/download state changes.
   val curDownloadStatus = modelManagerUiState.modelDownloadStatus[selectedModel.name]
-  LaunchedEffect(curDownloadStatus, selectedModel.name) {
-    if (!navigatingUp) {
+  val sharing by com.hawkfranklin.aura.hotspot.HotspotController.state.collectAsState()
+  LaunchedEffect(curDownloadStatus, selectedModel.name, sharing.active) {
+    if (!navigatingUp && !sharing.active) {
       if (curDownloadStatus?.status == ModelDownloadStatusType.SUCCEEDED) {
         Log.d(TAG, "Initializing model '${selectedModel.name}' from ChatView launched effect")
         modelManagerViewModel.initializeModel(context, task = task, model = selectedModel)
@@ -144,7 +145,9 @@ fun ChatView(
 
   // Handle system's edge swipe.
   BackHandler(enabled = true) {
-    if (drawerState.isOpen) {
+    if (sharing.active) {
+      navigateUp()
+    } else if (drawerState.isOpen) {
       scope.launch { drawerState.close() }
     } else {
       val modelInitializationStatus =
@@ -158,6 +161,7 @@ fun ChatView(
   }
 
   ModalNavigationDrawer(
+    gesturesEnabled = !sharing.active,
     drawerState = drawerState,
     drawerContent = {
       ModalDrawerSheet {
@@ -165,13 +169,13 @@ fun ChatView(
           history = uiState.chatSessions.filter { it.taskId == task.id },
           onNewChatClicked = {
             scope.launch { drawerState.close() }
-            if (!uiState.inProgress) {
+            if (!sharing.active && !uiState.inProgress) {
               onResetSessionClicked(selectedModel)
             }
           },
           onHistoryItemClicked = { sessionId ->
             scope.launch { drawerState.close() }
-            if (!uiState.inProgress) {
+            if (!sharing.active && !uiState.inProgress) {
               val session = uiState.chatSessions.firstOrNull { it.sessionId == sessionId }
               if (session?.providerId == "openrouter") {
                 onOnlineSession?.invoke(session)
@@ -227,7 +231,7 @@ fun ChatView(
             )
           },
           onBackClicked = {
-            if (!uiState.inProgress) {
+            if (!sharing.active && !uiState.inProgress) {
               scope.launch { drawerState.open() }
             }
           },
@@ -258,7 +262,7 @@ fun ChatView(
                 viewModel = viewModel,
                 innerPadding = innerPadding,
                 navigateUp = navigateUp,
-                onSendMessage = onSendMessage,
+                onSendMessage = { m, items -> if (!sharing.active) onSendMessage(m, items) },
                 onRunAgainClicked = onRunAgainClicked,
                 onStreamImageMessage = onStreamImageMessage,
                 onStreamEnd = { averageFps ->
@@ -286,6 +290,17 @@ fun ChatView(
                 task = task,
                 modelManagerViewModel = modelManagerViewModel,
               )
+          }
+        }
+      }
+
+      if (sharing.active) {
+        androidx.compose.material3.Surface(Modifier.fillMaxSize().padding(innerPadding)) {
+          Column(verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+            androidx.compose.material3.Text("Local chat is paused during sharing.")
+            androidx.compose.material3.TextButton(onClick = { onOpenModelPicker?.invoke() }) {
+              androidx.compose.material3.Text("Manage sharing or use OpenRouter")
+            }
           }
         }
       }

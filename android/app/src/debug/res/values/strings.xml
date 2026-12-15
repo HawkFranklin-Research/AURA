@@ -1,0 +1,3 @@
+<resources>
+  <string name="tos_dialog_page_2_body" translatable="false">Downloaded models run on this device without an account. Optional OpenRouter chats require a connection to your own OpenRouter account and send online messages and conversation context to third-party services. You can review online privacy information before connecting. With AI Hotspot, the computer you approve sends text to your phone and can keep the replies.</string>
+</resources>

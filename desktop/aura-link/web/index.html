@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>AURA Link</title>
+  <link href="/styles.css" rel="stylesheet">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header>
+    <div class="brand"><span class="mark" aria-hidden="true"></span>AURA <span>Link</span></div>
+    <button id="reset" hidden>＋ New chat</button>
+  </header>
+  <main>
+    <section id="welcome">
+      <p class="eyebrow">AI HOTSPOT</p>
+      <h1>Chat with your phone’s model.</h1>
+      <p>Enter the one-time browser code from the AURA Link terminal on this computer.</p>
+      <form id="login">
+        <input id="code" aria-label="One-time browser code" type="password" autocomplete="off" required placeholder="Browser code">
+        <button class="primary">Connect</button>
+      </form>
+    </section>
+    <section id="chat" hidden>
+      <div id="model"></div>
+      <div id="messages" role="log" aria-label="Conversation"></div>
+      <div id="empty"><h1>What’s on your mind?</h1><p>Replies are generated on your phone.</p></div>
+      <form id="compose">
+        <textarea id="prompt" rows="3" placeholder="Message AURA…" aria-label="Message" required></textarea>
+        <div class="actions">
+          <span>Enter to send · Shift + Enter for a new line</span>
+          <button id="stop" type="button" hidden>Stop</button>
+          <button id="send" class="primary">Send ↑</button>
+        </div>
+      </form>
+    </section>
+    <p id="notice" role="status"></p>
+  </main>
+  <footer>Private connection · Chat stays in this tab until you close it. Stop sharing on your phone to disconnect.</footer>
+</body>
+</html>

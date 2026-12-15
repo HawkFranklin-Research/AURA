@@ -5,6 +5,10 @@ AURA is a native Android app for running open-source Small Language Models (SLMs
 
 Developed by **HawkFranklin Research**.
 
+## AI Hotspot preview
+
+In debug builds, open the chat model picker and choose **AI Hotspot** to share an installed model with one computer. The [AURA Link guide](desktop/aura-link/README.md) covers pairing, browser chat and the local API. Sharing requires a trusted local network and temporarily reserves the phone’s inference engine. See the [device checklist](docs/ai-hotspot-device-test.md) for outstanding validation.
+
 ## Highlights
 - **Pure local inference** using LiteRT-LM (no cloud required for chat).
 - **Model hub + downloads** from Hugging Face.

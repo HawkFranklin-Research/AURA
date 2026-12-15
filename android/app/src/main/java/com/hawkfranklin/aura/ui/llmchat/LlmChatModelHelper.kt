@@ -19,25 +19,16 @@ package com.hawkfranklin.aura.ui.llmchat
 import android.content.Context
 import android.graphics.Bitmap
 import android.util.Log
-import com.hawkfranklin.aura.common.cleanUpMediapipeTaskErrorMessage
-import com.hawkfranklin.aura.data.Accelerator
-import com.hawkfranklin.aura.data.ConfigKeys
-import com.hawkfranklin.aura.data.DEFAULT_MAX_TOKEN
-import com.hawkfranklin.aura.data.DEFAULT_TEMPERATURE
-import com.hawkfranklin.aura.data.DEFAULT_TOPK
-import com.hawkfranklin.aura.data.DEFAULT_TOPP
-import com.hawkfranklin.aura.data.Model
-import com.google.ai.edge.litertlm.Backend
 import com.google.ai.edge.litertlm.Content
 import com.google.ai.edge.litertlm.Conversation
-import com.google.ai.edge.litertlm.ConversationConfig
 import com.google.ai.edge.litertlm.Engine
-import com.google.ai.edge.litertlm.EngineConfig
 import com.google.ai.edge.litertlm.ExperimentalApi
-import com.google.ai.edge.litertlm.ExperimentalFlags
 import com.google.ai.edge.litertlm.Message
 import com.google.ai.edge.litertlm.MessageCallback
-import com.google.ai.edge.litertlm.SamplerConfig
+import com.hawkfranklin.aura.common.cleanUpMediapipeTaskErrorMessage
+import com.hawkfranklin.aura.data.Model
+import com.hawkfranklin.aura.inference.LocalEngineFactory
+import com.hawkfranklin.aura.inference.LocalInferenceCoordinator
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.CancellationException
 
@@ -64,63 +55,22 @@ object LlmChatModelHelper {
     tools: List<Any> = listOf(),
     enableConversationConstrainedDecoding: Boolean = false,
   ) {
-    // Prepare options.
-    val maxTokens =
-      model.getIntConfigValue(key = ConfigKeys.MAX_TOKENS, defaultValue = DEFAULT_MAX_TOKEN)
-    val topK = model.getIntConfigValue(key = ConfigKeys.TOPK, defaultValue = DEFAULT_TOPK)
-    val topP = model.getFloatConfigValue(key = ConfigKeys.TOPP, defaultValue = DEFAULT_TOPP)
-    val temperature =
-      model.getFloatConfigValue(key = ConfigKeys.TEMPERATURE, defaultValue = DEFAULT_TEMPERATURE)
-    val accelerator =
-      model.getStringConfigValue(key = ConfigKeys.ACCELERATOR, defaultValue = Accelerator.GPU.label)
-    Log.d(TAG, "Initializing...")
-    val shouldEnableImage = supportImage
-    val shouldEnableAudio = supportAudio
-    Log.d(TAG, "Enable image: $shouldEnableImage, enable audio: $shouldEnableAudio")
-    val preferredBackend =
-      when (accelerator) {
-        Accelerator.CPU.label -> Backend.CPU
-        Accelerator.GPU.label -> Backend.GPU
-        else -> Backend.CPU
-      }
-    Log.d(TAG, "Preferred backend: $preferredBackend")
-
-    val modelPath = model.getPath(context = context)
-    val engineConfig =
-      EngineConfig(
-        modelPath = modelPath,
-        backend = preferredBackend,
-        visionBackend = if (shouldEnableImage) Backend.GPU else null, // must be GPU for Gemma 3n
-        audioBackend = if (shouldEnableAudio) Backend.CPU else null, // must be CPU for Gemma 3n
-        maxNumTokens = maxTokens,
-        cacheDir =
-          if (modelPath.startsWith("/data/local/tmp"))
-            context.getExternalFilesDir(null)?.absolutePath
-          else null,
-      )
-
-    // Create an instance of LiteRT LM engine and conversation.
     try {
-      val engine = Engine(engineConfig)
-      engine.initialize()
-
-      ExperimentalFlags.enableConversationConstrainedDecoding =
-        enableConversationConstrainedDecoding
-      val conversation =
-        engine.createConversation(
-          ConversationConfig(
-            samplerConfig =
-              SamplerConfig(
-                topK = topK,
-                topP = topP.toDouble(),
-                temperature = temperature.toDouble(),
-              ),
-            systemMessage = systemMessage,
-            tools = tools,
+      val engine = LocalEngineFactory.open(context, model, supportImage, supportAudio)
+      try {
+        val conversation =
+          LocalEngineFactory.conversation(
+            engine,
+            model,
+            systemMessage,
+            tools,
+            enableConversationConstrainedDecoding,
           )
-        )
-      ExperimentalFlags.enableConversationConstrainedDecoding = false
-      model.instance = LlmModelInstance(engine = engine, conversation = conversation)
+        model.instance = LlmModelInstance(engine, conversation)
+      } catch (e: Throwable) {
+        runCatching { engine.close() }
+        throw e
+      }
     } catch (e: Exception) {
       onDone(cleanUpMediapipeTaskErrorMessage(e.message ?: "Unknown error"))
       return
@@ -137,45 +87,26 @@ object LlmChatModelHelper {
     tools: List<Any> = listOf(),
     enableConversationConstrainedDecoding: Boolean = false,
   ) {
+    val finish = LocalInferenceCoordinator.enter() ?: return
     try {
-      Log.d(TAG, "Resetting conversation for model '${model.name}'")
-
-      val instance = model.instance as LlmModelInstance? ?: return
+      val instance = model.instance as? LlmModelInstance ?: return
       instance.conversation.close()
-
-      val engine = instance.engine
-      val topK = model.getIntConfigValue(key = ConfigKeys.TOPK, defaultValue = DEFAULT_TOPK)
-      val topP = model.getFloatConfigValue(key = ConfigKeys.TOPP, defaultValue = DEFAULT_TOPP)
-      val temperature =
-        model.getFloatConfigValue(key = ConfigKeys.TEMPERATURE, defaultValue = DEFAULT_TEMPERATURE)
-      val shouldEnableImage = supportImage
-      val shouldEnableAudio = supportAudio
-      Log.d(TAG, "Enable image: $shouldEnableImage, enable audio: $shouldEnableAudio")
-
-      ExperimentalFlags.enableConversationConstrainedDecoding =
-        enableConversationConstrainedDecoding
-      val newConversation =
-        engine.createConversation(
-          ConversationConfig(
-            samplerConfig =
-              SamplerConfig(
-                topK = topK,
-                topP = topP.toDouble(),
-                temperature = temperature.toDouble(),
-              ),
-            systemMessage = systemMessage,
-            tools = tools,
-          )
+      instance.conversation =
+        LocalEngineFactory.conversation(
+          instance.engine,
+          model,
+          systemMessage,
+          tools,
+          enableConversationConstrainedDecoding,
         )
-      ExperimentalFlags.enableConversationConstrainedDecoding = false
-      instance.conversation = newConversation
-
-      Log.d(TAG, "Resetting done")
     } catch (e: Exception) {
       Log.d(TAG, "Failed to reset conversation", e)
+    } finally {
+      finish()
     }
   }
 
+  @Synchronized
   fun cleanUp(model: Model, onDone: () -> Unit) {
     if (model.instance == null) {
       return
@@ -214,47 +145,61 @@ object LlmChatModelHelper {
     images: List<Bitmap> = listOf(),
     audioClips: List<ByteArray> = listOf(),
   ) {
-    val instance = model.instance as LlmModelInstance
+    val finish = LocalInferenceCoordinator.enter() ?: return onError("Local inference is shared")
+    try {
+      val instance = model.instance as LlmModelInstance
 
-    // Set listener.
-    cleanUpListeners[model.name] = cleanUpListener
+      // Set listener.
+      cleanUpListeners[model.name] = cleanUpListener
 
-    val conversation = instance.conversation
+      val conversation = instance.conversation
 
-    val contents = mutableListOf<Content>()
-    for (image in images) {
-      contents.add(Content.ImageBytes(image.toPngByteArray()))
-    }
-    for (audioClip in audioClips) {
-      contents.add(Content.AudioBytes(audioClip))
-    }
-    // add the text after image and audio for the accurate last token
-    if (input.trim().isNotEmpty()) {
-      contents.add(Content.Text(input))
-    }
+      val contents = mutableListOf<Content>()
+      for (image in images) {
+        contents.add(Content.ImageBytes(image.toPngByteArray()))
+      }
+      for (audioClip in audioClips) {
+        contents.add(Content.AudioBytes(audioClip))
+      }
+      // add the text after image and audio for the accurate last token
+      if (input.trim().isNotEmpty()) {
+        contents.add(Content.Text(input))
+      }
 
-    conversation.sendMessageAsync(
-      Message.of(contents),
-      object : MessageCallback {
-        override fun onMessage(message: Message) {
-          resultListener(message.toString(), false)
-        }
-
-        override fun onDone() {
-          resultListener("", true)
-        }
-
-        override fun onError(throwable: Throwable) {
-          if (throwable is CancellationException) {
-            Log.i(TAG, "The inference is cancelled.")
-            resultListener("", true)
-          } else {
-            Log.e(TAG, "onError", throwable)
-            onError("Error: ${throwable.message}")
+      conversation.sendMessageAsync(
+        Message.of(contents),
+        object : MessageCallback {
+          override fun onMessage(message: Message) {
+            resultListener(message.toString(), false)
           }
-        }
-      },
-    )
+
+          override fun onDone() {
+            try {
+              resultListener("", true)
+            } finally {
+              finish()
+            }
+          }
+
+          override fun onError(throwable: Throwable) {
+            try {
+              if (throwable is CancellationException) {
+                Log.i(TAG, "The inference is cancelled.")
+                resultListener("", true)
+              } else {
+                Log.e(TAG, "onError", throwable)
+                onError("Error: ${throwable.message}")
+              }
+            } finally {
+              finish()
+            }
+          }
+        },
+      )
+    } catch (e: Throwable) {
+      finish()
+      throw e
+    }
   }
 
   private fun Bitmap.toPngByteArray(): ByteArray {

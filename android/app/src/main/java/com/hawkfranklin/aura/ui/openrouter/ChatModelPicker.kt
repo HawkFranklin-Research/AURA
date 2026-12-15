@@ -23,6 +23,8 @@ fun ChatModelPicker(
   onLocal: (Model) -> Unit,
   onOnline: (OpenRouterModel) -> Unit,
   onDismiss: () -> Unit,
+  onShare: (() -> Unit)? = null,
+  sharing: Boolean = false,
 ) {
   val state by online.state.collectAsState()
   val connection by online.auth.state.collectAsState()
@@ -32,7 +34,12 @@ fun ChatModelPicker(
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
       Text("On this device", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(16.dp))
       Text("Download once. Chat offline.", modifier = Modifier.padding(horizontal = 16.dp))
-      ModelPicker(task = task, modelManagerViewModel = modelManager, onModelSelected = onLocal)
+      if (onShare != null) {
+        FilledTonalButton(onClick = onShare, modifier = Modifier.padding(16.dp).fillMaxWidth()) {
+          Text(if (sharing) "Manage AI Hotspot" else "AI Hotspot · Share with a computer")
+        }
+      }
+      if (!sharing) ModelPicker(task = task, modelManagerViewModel = modelManager, onModelSelected = onLocal)
       HorizontalDivider(Modifier.padding(vertical = 12.dp))
       Text("Online · OpenRouter", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 16.dp))
       Text("Free models · Internet required", modifier = Modifier.padding(16.dp))

@@ -227,6 +227,10 @@ abstract class ChatViewModel(private val dataStoreRepository: DataStoreRepositor
     }
   }
 
+  fun markPhoneContextForRestore() {
+    _uiState.update { it.copy(restoredContextModelNames = it.messagesByModel.filterValues { list -> list.isNotEmpty() }.keys.toSet()) }
+  }
+
   fun buildInputWithRestoredContextIfNeeded(model: Model, latestInput: String): String {
     if (latestInput.isBlank() || !_uiState.value.restoredContextModelNames.contains(model.name)) {
       return latestInput

@@ -22,6 +22,7 @@ import androidx.activity.result.ActivityResult
 import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.google.gson.Gson
 import com.hawkfranklin.aura.AppLifecycleProvider
 import com.hawkfranklin.aura.BuildConfig
 import com.hawkfranklin.aura.common.ProjectConfig
@@ -44,10 +45,10 @@ import com.hawkfranklin.aura.data.TMP_FILE_EXT
 import com.hawkfranklin.aura.data.Task
 import com.hawkfranklin.aura.data.ValueType
 import com.hawkfranklin.aura.data.createLlmChatConfigs
+import com.hawkfranklin.aura.inference.LocalInferenceCoordinator
 import com.hawkfranklin.aura.proto.AccessTokenData
 import com.hawkfranklin.aura.proto.ImportedModel
 import com.hawkfranklin.aura.proto.Theme
-import com.google.gson.Gson
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
@@ -226,21 +227,26 @@ constructor(
   }
 
   fun downloadModel(task: Task, model: Model) {
-    // Update status.
-    setDownloadStatus(
-      curModel = model,
-      status = ModelDownloadStatus(status = ModelDownloadStatusType.IN_PROGRESS),
-    )
+    val finish = LocalInferenceCoordinator.enter() ?: return
+    try {
+      // Update status.
+      setDownloadStatus(
+        curModel = model,
+        status = ModelDownloadStatus(status = ModelDownloadStatusType.IN_PROGRESS),
+      )
 
-    // Delete the model files first.
-    deleteModel(task = task, model = model)
+      // Delete the model files first.
+      deleteModel(task = task, model = model)
 
-    // Start to send download request.
-    downloadRepository.downloadModel(
-      task = task,
-      model = model,
-      onStatusUpdated = this::setDownloadStatus,
-    )
+      // Start to send download request.
+      downloadRepository.downloadModel(
+        task = task,
+        model = model,
+        onStatusUpdated = this::setDownloadStatus,
+      )
+    } finally {
+      finish()
+    }
   }
 
   fun cancelDownloadModel(task: Task, model: Model) {
@@ -249,104 +255,127 @@ constructor(
   }
 
   fun deleteModel(task: Task, model: Model) {
-    if (model.imported) {
-      deleteFilesFromImportDir(model.downloadFileName)
-    } else {
-      deleteDirFromExternalFilesDir(model.normalizedName)
-    }
+    val finish = LocalInferenceCoordinator.enter() ?: return
+    try {
+      if (model.imported) {
+        deleteFilesFromImportDir(model.downloadFileName)
+      } else {
+        deleteDirFromExternalFilesDir(model.normalizedName)
+      }
 
-    // Update model download status to NotDownloaded.
-    val curModelDownloadStatus = uiState.value.modelDownloadStatus.toMutableMap()
-    curModelDownloadStatus[model.name] =
-      ModelDownloadStatus(status = ModelDownloadStatusType.NOT_DOWNLOADED)
+      // Update model download status to NotDownloaded.
+      val curModelDownloadStatus = uiState.value.modelDownloadStatus.toMutableMap()
+      curModelDownloadStatus[model.name] =
+        ModelDownloadStatus(status = ModelDownloadStatusType.NOT_DOWNLOADED)
 
-    // Delete model from the list if model is imported as a local model.
-    if (model.imported) {
-      for (curTask in uiState.value.tasks) {
-        val index = curTask.models.indexOf(model)
-        if (index >= 0) {
-          curTask.models.removeAt(index)
+      // Delete model from the list if model is imported as a local model.
+      if (model.imported) {
+        for (curTask in uiState.value.tasks) {
+          val index = curTask.models.indexOf(model)
+          if (index >= 0) {
+            curTask.models.removeAt(index)
+          }
+          curTask.updateTrigger.value = System.currentTimeMillis()
         }
-        curTask.updateTrigger.value = System.currentTimeMillis()
-      }
-      curModelDownloadStatus.remove(model.name)
+        curModelDownloadStatus.remove(model.name)
 
-      // Update data store.
-      val importedModels = dataStoreRepository.readImportedModels().toMutableList()
-      val importedModelIndex = importedModels.indexOfFirst { it.fileName == model.name }
-      if (importedModelIndex >= 0) {
-        importedModels.removeAt(importedModelIndex)
+        // Update data store.
+        val importedModels = dataStoreRepository.readImportedModels().toMutableList()
+        val importedModelIndex = importedModels.indexOfFirst { it.fileName == model.name }
+        if (importedModelIndex >= 0) {
+          importedModels.removeAt(importedModelIndex)
+        }
+        dataStoreRepository.saveImportedModels(importedModels = importedModels)
       }
-      dataStoreRepository.saveImportedModels(importedModels = importedModels)
+      val newUiState =
+        uiState.value.copy(
+          modelDownloadStatus = curModelDownloadStatus,
+          tasks = uiState.value.tasks.toList(),
+        )
+      _uiState.update { newUiState }
+    } finally {
+      finish()
     }
-    val newUiState =
-      uiState.value.copy(
-        modelDownloadStatus = curModelDownloadStatus,
-        tasks = uiState.value.tasks.toList(),
-      )
-    _uiState.update { newUiState }
   }
 
   fun initializeModel(context: Context, task: Task, model: Model, force: Boolean = false) {
     viewModelScope.launch(Dispatchers.Default) {
-      // Skip if initialized already.
-      if (
-        !force &&
-          uiState.value.modelInitializationStatus[model.name]?.status ==
-            ModelInitializationStatusType.INITIALIZED
-      ) {
-        Log.d(TAG, "Model '${model.name}' has been initialized. Skipping.")
-        return@launch
-      }
+      val finish = LocalInferenceCoordinator.enter() ?: return@launch
+      try {
+        // Skip if initialized already.
+        if (
+          !force &&
+            uiState.value.modelInitializationStatus[model.name]?.status ==
+              ModelInitializationStatusType.INITIALIZED
+        ) {
+          Log.d(TAG, "Model '${model.name}' has been initialized. Skipping.")
+          return@launch
+        }
 
-      // Skip if initialization is in progress.
-      if (model.initializing) {
-        model.cleanUpAfterInit = false
-        Log.d(TAG, "Model '${model.name}' is being initialized. Skipping.")
-        return@launch
-      }
+        // Skip if initialization is in progress.
+        if (model.initializing) {
+          model.cleanUpAfterInit = false
+          Log.d(TAG, "Model '${model.name}' is being initialized. Skipping.")
+          return@launch
+        }
 
-      // Clean up.
-      cleanupModel(context = context, task = task, model = model)
+        // Clean up.
+        cleanupModel(context = context, task = task, model = model)
 
-      // Start initialization.
-      Log.d(TAG, "Initializing model '${model.name}'...")
-      model.initializing = true
-      updateModelInitializationStatus(
-        model = model,
-        status = ModelInitializationStatusType.INITIALIZING,
-      )
+        // Start initialization.
+        Log.d(TAG, "Initializing model '${model.name}'...")
+        model.initializing = true
+        updateModelInitializationStatus(
+          model = model,
+          status = ModelInitializationStatusType.INITIALIZING,
+        )
 
-      val onDone: (error: String) -> Unit = { error ->
-        model.initializing = false
-        if (model.instance != null) {
-          Log.d(TAG, "Model '${model.name}' initialized successfully")
-          updateModelInitializationStatus(
-            model = model,
-            status = ModelInitializationStatusType.INITIALIZED,
-          )
-          if (model.cleanUpAfterInit) {
-            Log.d(TAG, "Model '${model.name}' needs cleaning up after init.")
-            cleanupModel(context = context, task = task, model = model)
+        val onDone: (error: String) -> Unit = { error ->
+          model.initializing = false
+          if (model.instance != null) {
+            Log.d(TAG, "Model '${model.name}' initialized successfully")
+            updateModelInitializationStatus(
+              model = model,
+              status = ModelInitializationStatusType.INITIALIZED,
+            )
+            if (model.cleanUpAfterInit) {
+              Log.d(TAG, "Model '${model.name}' needs cleaning up after init.")
+              cleanupModel(context = context, task = task, model = model)
+            }
+          } else if (error.isNotEmpty()) {
+            Log.d(TAG, "Model '${model.name}' failed to initialize")
+            updateModelInitializationStatus(
+              model = model,
+              status = ModelInitializationStatusType.ERROR,
+              error = error,
+            )
           }
-        } else if (error.isNotEmpty()) {
-          Log.d(TAG, "Model '${model.name}' failed to initialize")
-          updateModelInitializationStatus(
+        }
+
+        // Call the model initialization function.
+        getCustomTaskByTaskId(id = task.id)
+          ?.initializeModelFn(
+            context = context,
+            coroutineScope = viewModelScope,
             model = model,
-            status = ModelInitializationStatusType.ERROR,
-            error = error,
+            onDone = onDone,
           )
+      } finally {
+        finish()
+      }
+    }
+  }
+
+  // Called after exclusive reservation, while new phone initialization is blocked.
+  fun releasePhoneModels() {
+    for (task in uiState.value.tasks) {
+      for (model in task.models.toList()) {
+        check(!model.initializing)
+        if (model.instance != null) {
+          cleanupModel(context, task, model)
+          check(model.instance == null)
         }
       }
-
-      // Call the model initialization function.
-      getCustomTaskByTaskId(id = task.id)
-        ?.initializeModelFn(
-          context = context,
-          coroutineScope = viewModelScope,
-          model = model,
-          onDone = onDone,
-        )
     }
   }
 
@@ -475,80 +504,85 @@ constructor(
   }
 
   fun addImportedLlmModel(info: ImportedModel) {
-    Log.d(TAG, "adding imported llm model: $info")
+    val finish = LocalInferenceCoordinator.enter() ?: return
+    try {
+      Log.d(TAG, "adding imported llm model: $info")
 
-    // Create model.
-    val model = createModelFromImportedModelInfo(info = info)
+      // Create model.
+      val model = createModelFromImportedModelInfo(info = info)
 
-    for (task in
-      getTasksByIds(
-        ids =
-          setOf(
-            BuiltInTaskId.LLM_CHAT,
-            BuiltInTaskId.LLM_ASK_IMAGE,
-            BuiltInTaskId.LLM_ASK_AUDIO,
-            BuiltInTaskId.LLM_PROMPT_LAB,
-            BuiltInTaskId.LLM_TINY_GARDEN,
-            BuiltInTaskId.LLM_MOBILE_ACTIONS,
-          )
-      )) {
-      // Remove duplicated imported model if existed.
-      val modelIndex = task.models.indexOfFirst { info.fileName == it.name && it.imported }
-      if (modelIndex >= 0) {
-        Log.d(TAG, "duplicated imported model found in task. Removing it first")
-        task.models.removeAt(modelIndex)
-      }
-      if (
-        (task.id == BuiltInTaskId.LLM_ASK_IMAGE && model.llmSupportImage) ||
-          (task.id == BuiltInTaskId.LLM_ASK_AUDIO && model.llmSupportAudio) ||
-          (task.id == BuiltInTaskId.LLM_TINY_GARDEN && model.llmSupportTinyGarden) ||
-          (task.id == BuiltInTaskId.LLM_MOBILE_ACTIONS && model.llmSupportMobileActions) ||
-          (task.id != BuiltInTaskId.LLM_ASK_IMAGE &&
-            task.id != BuiltInTaskId.LLM_ASK_AUDIO &&
-            task.id != BuiltInTaskId.LLM_TINY_GARDEN &&
-            task.id != BuiltInTaskId.LLM_MOBILE_ACTIONS)
-      ) {
-        task.models.add(model)
-        if (task.id == BuiltInTaskId.LLM_TINY_GARDEN) {
-          val newConfigs = model.configs.toMutableList()
-          newConfigs.add(RESET_CONVERSATION_TURN_COUNT_CONFIG)
-          model.configs = newConfigs
-          model.preProcess()
+      for (task in
+        getTasksByIds(
+          ids =
+            setOf(
+              BuiltInTaskId.LLM_CHAT,
+              BuiltInTaskId.LLM_ASK_IMAGE,
+              BuiltInTaskId.LLM_ASK_AUDIO,
+              BuiltInTaskId.LLM_PROMPT_LAB,
+              BuiltInTaskId.LLM_TINY_GARDEN,
+              BuiltInTaskId.LLM_MOBILE_ACTIONS,
+            )
+        )) {
+        // Remove duplicated imported model if existed.
+        val modelIndex = task.models.indexOfFirst { info.fileName == it.name && it.imported }
+        if (modelIndex >= 0) {
+          Log.d(TAG, "duplicated imported model found in task. Removing it first")
+          task.models.removeAt(modelIndex)
         }
+        if (
+          (task.id == BuiltInTaskId.LLM_ASK_IMAGE && model.llmSupportImage) ||
+            (task.id == BuiltInTaskId.LLM_ASK_AUDIO && model.llmSupportAudio) ||
+            (task.id == BuiltInTaskId.LLM_TINY_GARDEN && model.llmSupportTinyGarden) ||
+            (task.id == BuiltInTaskId.LLM_MOBILE_ACTIONS && model.llmSupportMobileActions) ||
+            (task.id != BuiltInTaskId.LLM_ASK_IMAGE &&
+              task.id != BuiltInTaskId.LLM_ASK_AUDIO &&
+              task.id != BuiltInTaskId.LLM_TINY_GARDEN &&
+              task.id != BuiltInTaskId.LLM_MOBILE_ACTIONS)
+        ) {
+          task.models.add(model)
+          if (task.id == BuiltInTaskId.LLM_TINY_GARDEN) {
+            val newConfigs = model.configs.toMutableList()
+            newConfigs.add(RESET_CONVERSATION_TURN_COUNT_CONFIG)
+            model.configs = newConfigs
+            model.preProcess()
+          }
+        }
+        task.updateTrigger.value = System.currentTimeMillis()
       }
-      task.updateTrigger.value = System.currentTimeMillis()
-    }
 
-    // Add initial status and states.
-    val modelDownloadStatus = uiState.value.modelDownloadStatus.toMutableMap()
-    val modelInstances = uiState.value.modelInitializationStatus.toMutableMap()
-    modelDownloadStatus[model.name] =
-      ModelDownloadStatus(
-        status = ModelDownloadStatusType.SUCCEEDED,
-        receivedBytes = info.fileSize,
-        totalBytes = info.fileSize,
-      )
-    modelInstances[model.name] =
-      ModelInitializationStatus(status = ModelInitializationStatusType.NOT_INITIALIZED)
+      // Add initial status and states.
+      val modelDownloadStatus = uiState.value.modelDownloadStatus.toMutableMap()
+      val modelInstances = uiState.value.modelInitializationStatus.toMutableMap()
+      modelDownloadStatus[model.name] =
+        ModelDownloadStatus(
+          status = ModelDownloadStatusType.SUCCEEDED,
+          receivedBytes = info.fileSize,
+          totalBytes = info.fileSize,
+        )
+      modelInstances[model.name] =
+        ModelInitializationStatus(status = ModelInitializationStatusType.NOT_INITIALIZED)
 
-    // Update ui state.
-    _uiState.update {
-      uiState.value.copy(
-        tasks = uiState.value.tasks.toList(),
-        modelDownloadStatus = modelDownloadStatus,
-        modelInitializationStatus = modelInstances,
-      )
-    }
+      // Update ui state.
+      _uiState.update {
+        uiState.value.copy(
+          tasks = uiState.value.tasks.toList(),
+          modelDownloadStatus = modelDownloadStatus,
+          modelInitializationStatus = modelInstances,
+        )
+      }
 
-    // Add to data store.
-    val importedModels = dataStoreRepository.readImportedModels().toMutableList()
-    val importedModelIndex = importedModels.indexOfFirst { info.fileName == it.fileName }
-    if (importedModelIndex >= 0) {
-      Log.d(TAG, "duplicated imported model found in data store. Removing it first")
-      importedModels.removeAt(importedModelIndex)
+      // Add to data store.
+      val importedModels = dataStoreRepository.readImportedModels().toMutableList()
+      val importedModelIndex = importedModels.indexOfFirst { info.fileName == it.fileName }
+      if (importedModelIndex >= 0) {
+        Log.d(TAG, "duplicated imported model found in data store. Removing it first")
+        importedModels.removeAt(importedModelIndex)
+      }
+      importedModels.add(info)
+      dataStoreRepository.saveImportedModels(importedModels = importedModels)
+    } finally {
+      finish()
     }
-    importedModels.add(info)
-    dataStoreRepository.saveImportedModels(importedModels = importedModels)
   }
 
   fun getTokenStatusAndData(): TokenStatusAndData {
@@ -870,8 +904,7 @@ constructor(
   ): ModelAllowlist? {
     try {
       Log.d(TAG, "Reading model allowlist from assets: $fileName")
-      val content =
-        context.assets.open(fileName).bufferedReader().use { it.readText() }
+      val content = context.assets.open(fileName).bufferedReader().use { it.readText() }
       val gson = Gson()
       return gson.fromJson(content, ModelAllowlist::class.java)
     } catch (e: Exception) {
@@ -1026,7 +1059,6 @@ constructor(
    */
   private fun getModelDownloadStatus(model: Model): ModelDownloadStatus {
     Log.d(TAG, "Checking model ${model.name} download status...")
-
 
     if (model.localFileRelativeDirPathOverride.isNotEmpty()) {
       Log.d(TAG, "Model has localFileRelativeDirPathOverride set. Set status to SUCCEEDED")

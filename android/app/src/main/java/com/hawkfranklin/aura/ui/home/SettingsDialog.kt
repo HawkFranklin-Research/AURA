@@ -188,7 +188,9 @@ fun SettingsDialog(
               style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium),
             )
             Text(
-              "Your prompts, images, audio, and model outputs are processed on this device during inference.",
+              if (com.hawkfranklin.aura.BuildConfig.DEBUG)
+                "AI Hotspot sends local replies to the computer you approve. It can keep copies. OpenRouter uses external providers."
+              else "Downloaded models run on this device. Optional OpenRouter chats use external providers.",
               style = MaterialTheme.typography.bodySmall,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
